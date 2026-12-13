@@ -153,3 +153,61 @@
     display: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Home: entrada/saída suave no scroll e drawer de detalhes            */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Estados vêm de <RevealOnScroll> (data-reveal): "in" visível, "below" ainda não chegou, "above" já passou. */
+  .reveal {
+    transition:
+      opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .reveal[data-reveal="in"] {
+    transition-delay: var(--reveal-delay, 0ms); /* cascata só na entrada; a saída é imediata */
+  }
+  .reveal[data-reveal="below"] {
+    opacity: 0;
+    transform: translateY(20px) scale(0.98);
+  }
+  .reveal[data-reveal="above"] {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.985);
+  }
+  /* quem navega por teclado nunca cai num bloco invisível */
+  .reveal:focus-within {
+    opacity: 1;
+    transform: none;
+  }
+
+  .drawer[open] {
+    animation: drawer-in 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .drawer[open]::backdrop {
+    animation: drawer-fade 380ms ease-out;
+  }
+  @keyframes drawer-in {
+    from {
+      opacity: 0;
+      transform: translateX(28px);
+    }
+  }
+  @keyframes drawer-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal {
+      transition: none;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .drawer[open],
+    .drawer[open]::backdrop {
+      animation: none;
+    }
+  }
+}

@@ -9,7 +9,9 @@ import { projectsUsing } from "@/lib/skill-match";
 import { ContactForm } from "@/components/universo/contact-form";
 import { ds } from "@/components/universo/ds";
 import { GithubIcon, LinkedinIcon, MailIcon } from "@/components/universo/icons";
+import { RevealOnScroll as Reveal, stagger } from "@/components/universo/reveal-on-scroll";
 import { ThemeToggle } from "@/components/universo/theme-toggle";
+import { paragrafosCurtos, textoPlano, topicos } from "@/lib/texto";
 import { Marca } from "@/lib/marca";
 
 /* ------------------------------------------------------------------ */
@@ -45,6 +47,19 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
   const [ativo, setAtivoState] = useState(0);
   const [menuAberto, setMenuAberto] = useState(false);
   const [destaque, setDestaque] = useState<number | null>(null);
+  const [detalhe, setDetalhe] = useState<OrbitProject | null>(null);
+
+  // Resumo do Sobre: 1 frase de abertura (até 2 linhas) e o restante em parágrafos curtos, escondido.
+  const paragrafos = paragrafosCurtos(profile.bio);
+  const abertura = paragrafos[0] ?? "";
+  const abreCompleta = abertura.length <= 150;
+  const resto = abreCompleta ? paragrafos.slice(1) : paragrafos;
+  const desde = skills.reduce<number | null>((m, k) => (k.since && (m === null || k.since < m) ? k.since : m), null);
+  const metricas = [
+    projects.length > 0 && { valor: String(projects.length), rotulo: projects.length === 1 ? "projeto publicado" : "projetos publicados" },
+    skills.length > 0 && { valor: String(skills.length), rotulo: "tecnologias" },
+    desde !== null && { valor: String(desde), rotulo: "stack em uso desde" },
+  ].filter((m): m is { valor: string; rotulo: string } => m !== false);
 
   const setAtivo = useCallback((i: number) => {
     ativoRef.current = i;
@@ -228,99 +243,129 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
       </header>
 
       <main id="conteudo" ref={palco}>
-        {/* ===== 01 // SOBRE ===== */}
-        <section id="sobre" aria-labelledby="t-sobre" className="scroll-mt-14 py-16 sm:py-20">
-          <div className="mx-auto w-[min(1120px,100%-2.5rem)]">
-            <Rotulo>01 // SOBRE</Rotulo>
-            <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+        {/* ===== 01 // SOBRE (hero) ===== */}
+        <section id="sobre" aria-labelledby="t-sobre" className={ds.sectionHero}>
+          <div className={ds.container}>
+            <div className="grid grid-cols-1 gap-12 md:grid-cols-12 md:items-center">
               <div className="md:col-span-7">
-                <h1 id="t-sobre" className="mb-3 text-4xl sm:text-6xl">
-                  {profile.name}
-                </h1>
-                <p className="mb-6 max-w-xl font-code text-sm text-bh-amber sm:text-base">
-                  {profile.headline}
-                  {profile.location ? ` · ${profile.location}` : ""}
-                </p>
-                <p className="max-w-[64ch] whitespace-pre-line leading-relaxed text-bh-text/90">{profile.bio}</p>
+                <Reveal>
+                  <Rotulo>01 // SOBRE</Rotulo>
+                </Reveal>
+                <Reveal delay={60}>
+                  <h1 id="t-sobre" className={`${ds.h1} mb-4`}>
+                    {profile.name}
+                  </h1>
+                </Reveal>
+                <Reveal delay={120}>
+                  <p className={ds.valueProp}>{profile.headline}</p>
+                  {profile.location && <p className={`${ds.meta} mt-2`}>{profile.location}</p>}
+                </Reveal>
+                {abertura && (
+                  <Reveal delay={180}>
+                    <p className={`${ds.lead} mt-6 line-clamp-2`}>
+                      <Texto>{abertura}</Texto>
+                    </p>
+                  </Reveal>
+                )}
 
-                <dl className="my-6 border-t border-bh-line">
-                  <Linha rotulo="Nome" valor={profile.name} />
-                  {profile.location && <Linha rotulo="Local" valor={profile.location} />}
-                  <Linha rotulo="Coord." valor={COORD} />
-                </dl>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {profile.resumeUrl && (
-                    <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
-                      Baixar currículo
+                <Reveal delay={240} className="mt-8 flex flex-wrap items-center gap-2">
+                  {profile.resumeUrl ? (
+                    <>
+                      <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
+                        Baixar currículo
+                      </a>
+                      <a href="#projetos" onClick={(e) => irPara("projetos", e)} className={ds.btnGhost}>
+                        Ver projetos
+                      </a>
+                    </>
+                  ) : (
+                    <a href="#projetos" onClick={(e) => irPara("projetos", e)} className={ds.btnPrimary}>
+                      Ver projetos
                     </a>
                   )}
-                  <a href="#projetos" onClick={(e) => irPara("projetos", e)} className={ds.btnGhost}>
-                    Ver projetos
-                  </a>
                   <a href="#contato" onClick={(e) => irPara("contato", e)} className={ds.btnGhost}>
                     Falar comigo
                   </a>
                   <SocialLinks profile={profile} />
-                </div>
+                </Reveal>
+
+                {metricas.length > 0 && (
+                  <Reveal delay={300}>
+                    <dl className="mt-10 grid max-w-prose grid-cols-3 gap-4 border-t border-bh-line pt-6">
+                      {metricas.map((m) => (
+                        <div key={m.rotulo}>
+                          <dd className="m-0 font-heading text-3xl text-bh-flare">{m.valor}</dd>
+                          <dt className={`${ds.meta} mt-1`}>{m.rotulo}</dt>
+                        </div>
+                      ))}
+                    </dl>
+                  </Reveal>
+                )}
+
+                {resto.length > 0 && (
+                  <Reveal delay={360} className="mt-8">
+                    <Mais fechado="Ler mais sobre mim" aberto="Mostrar menos">
+                      <div className="mt-4 max-w-prose space-y-4 border-l border-bh-line pl-5">
+                        {resto.map((p, k) => (
+                          <p key={k} className={ds.body}>
+                            <Texto>{p}</Texto>
+                          </p>
+                        ))}
+                      </div>
+                    </Mais>
+                  </Reveal>
+                )}
               </div>
 
-              <div className="md:col-span-5">
+              <Reveal delay={150} className="md:col-span-5">
                 <Portrait profile={profile} />
-              </div>
+              </Reveal>
             </div>
           </div>
         </section>
 
         {/* ===== 02 // TECNOLOGIAS ===== */}
-        <Secao id="tecnologias" rotulo="02 // TECNOLOGIAS" titulo="Tecnologias">
+        <Secao id="tecnologias" rotulo="02 // TECNOLOGIAS" titulo="Tecnologias" subtitulo="Desde quando uso cada uma e em quais projetos ela aparece.">
           <SkillsPanel skills={skills} projects={projects} year={year} onOpenProject={abrirProjeto} />
         </Secao>
 
         {/* ===== 03 // PROJETOS ===== */}
-        <Secao id="projetos" rotulo="03 // PROJETOS" titulo="Projetos">
+        <Secao id="projetos" rotulo="03 // PROJETOS" titulo="Projetos" subtitulo="O essencial de cada um. Em “Detalhes” está o resto.">
           {projects.length === 0 ? (
             <p className="text-bh-mute">Nenhum projeto cadastrado ainda.</p>
           ) : (
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
               {projects.map((p, i) => (
-                <ProjectCard key={p.id} project={p} indice={i} destacado={destaque === p.id} />
+                <Reveal key={p.id} delay={stagger(i)} className="h-full">
+                  <ProjectCard project={p} destacado={destaque === p.id} onOpen={() => setDetalhe(p)} />
+                </Reveal>
               ))}
             </div>
           )}
         </Secao>
 
         {/* ===== 04 // TRAJETÓRIA ===== */}
-        <Secao id="trajetoria" rotulo="04 // TRAJETÓRIA" titulo="Trajetória">
-          <ol className="border-t border-bh-line">
-            {timeline.map((t) => (
-              <li key={t.id} className="grid grid-cols-1 gap-1 border-b border-bh-line py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
-                <span className="font-code text-sm text-bh-ember">{t.period}</span>
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <h3 className="mb-1 text-lg">{t.title}</h3>
-                  <p className="font-code text-xs text-bh-mute">
-                    {t.place} · {t.kind}
-                  </p>
-                  <p className="mt-2 max-w-[64ch] whitespace-pre-line text-sm leading-relaxed text-bh-text/90">
-                    <Texto>{t.description}</Texto>
-                  </p>
-                </div>
-              </li>
+        <Secao id="trajetoria" rotulo="04 // TRAJETÓRIA" titulo="Trajetória" subtitulo="Onde ensinei, estudei e construí.">
+          <ol className="ml-1.5 border-l border-bh-line">
+            {timeline.map((t, i) => (
+              <Reveal key={t.id} as="li" delay={stagger(i)} className="relative pb-12 pl-8 last:pb-0">
+                <TimelineItem t={t} />
+              </Reveal>
             ))}
           </ol>
         </Secao>
 
         {/* ===== 05 // PERGUNTAS ===== */}
-        <Secao id="perguntas" rotulo="05 // PERGUNTAS" titulo="Perguntas frequentes">
+        <Secao id="perguntas" rotulo="05 // PERGUNTAS" titulo="Perguntas frequentes" subtitulo="Respostas curtas para o que mais perguntam.">
           <div className="max-w-3xl">
             <FaqPanel faqs={faqs} />
           </div>
         </Secao>
 
         {/* ===== 06 // CONTATO ===== */}
-        <Secao id="contato" rotulo="06 // CONTATO" titulo="Vamos conversar">
+        <Secao id="contato" rotulo="06 // CONTATO" titulo="Vamos conversar" subtitulo="Escreva pelo formulário ou use um dos canais abaixo.">
           <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
-            <div>
+            <Reveal>
               <dl className="border-t border-bh-line">
                 {profile.location && <Linha rotulo="Local" valor={profile.location} />}
                 {profile.githubUrl && (
@@ -348,11 +393,15 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
               <div className="mt-4">
                 <SocialLinks profile={profile} />
               </div>
-            </div>
-            <ContactForm />
+            </Reveal>
+            <Reveal delay={90}>
+              <ContactForm />
+            </Reveal>
           </div>
         </Secao>
       </main>
+
+      <ProjectDrawer project={detalhe} onClose={() => setDetalhe(null)} />
 
       <footer className="border-t border-bh-line py-6">
         <div className="mx-auto flex w-[min(1120px,100%-2.5rem)] flex-wrap items-center justify-between gap-2 font-code text-xs text-bh-mute">
@@ -417,23 +466,54 @@ function Secao({
   id,
   rotulo,
   titulo,
+  subtitulo,
   children,
 }: {
   id: SecaoId;
   rotulo: string;
   titulo: string;
+  subtitulo?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`t-${id}`} className="scroll-mt-14 border-t border-bh-line py-16 sm:py-20">
-      <div className="mx-auto w-[min(1120px,100%-2.5rem)]">
-        <Rotulo>{rotulo}</Rotulo>
-        <h2 id={`t-${id}`} className="mb-8 text-3xl sm:text-4xl">
-          {titulo}
-        </h2>
+    <section id={id} aria-labelledby={`t-${id}`} className={ds.section}>
+      <div className={ds.container}>
+        <Reveal className="mb-12">
+          <Rotulo>{rotulo}</Rotulo>
+          <h2 id={`t-${id}`} className={`${ds.h2} mb-3`}>
+            {titulo}
+          </h2>
+          {subtitulo && <p className={ds.subtitle}>{subtitulo}</p>}
+        </Reveal>
         {children}
       </div>
     </section>
+  );
+}
+
+/** Revelação progressiva: o essencial fica à vista e o resto abre sob demanda. */
+function Mais({
+  fechado,
+  aberto,
+  className = "",
+  children,
+}: {
+  fechado: string;
+  aberto: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <details className={`group ${className}`}>
+      <summary className={ds.disclosure}>
+        <span aria-hidden className="transition group-open:rotate-45">
+          +
+        </span>
+        <span className="group-open:hidden">{fechado}</span>
+        <span className="hidden group-open:inline">{aberto}</span>
+      </summary>
+      {children}
+    </details>
   );
 }
 
@@ -525,80 +605,76 @@ function SkillsPanel({
   onOpenProject: (id: number) => void;
 }) {
   if (skills.length === 0) return <p className="text-bh-mute">Nenhuma tecnologia cadastrada ainda.</p>;
+  const colunas = SKILL_CATEGORIES.map((category) => ({
+    category,
+    items: skills
+      .filter((s) => s.category === category)
+      .map((skill) => ({ skill, used: projectsUsing(skill.name, projects) }))
+      .sort(
+        (a, b) =>
+          b.used.length - a.used.length ||
+          (a.skill.since ?? 9999) - (b.skill.since ?? 9999) ||
+          b.skill.level - a.skill.level,
+      ),
+  })).filter((c) => c.items.length > 0);
+
   return (
-    <div>
-      <p className="mb-6 max-w-[64ch] font-code text-xs leading-relaxed text-bh-mute">
-        em vez de porcentagem: desde quando eu uso cada tecnologia e os projetos em que ela aparece. Toque num projeto para ir até ele.
-      </p>
-      <div className="grid grid-cols-1 gap-x-10 gap-y-8 md:grid-cols-2">
-        {SKILL_CATEGORIES.map((category) => {
-          const items = skills
-            .filter((s) => s.category === category)
-            .map((skill) => ({ skill, used: projectsUsing(skill.name, projects) }))
-            .sort(
-              (a, b) =>
-                b.used.length - a.used.length ||
-                (a.skill.since ?? 9999) - (b.skill.since ?? 9999) ||
-                b.skill.level - a.skill.level,
-            );
-          if (items.length === 0) return null;
-          return (
-            <section key={category}>
-              <h3 className="mb-3 font-code text-sm font-normal tracking-normal text-bh-amber">
-                {SKILL_CATEGORY_LABELS[category]}
-              </h3>
-              <ul className="space-y-3">
-                {items.map(({ skill, used }) => (
-                  <li key={skill.id} className="border-b border-bh-line pb-3">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span>{skill.name}</span>
-                      {skill.since && (
-                        <span className="shrink-0 font-code text-xs text-bh-ember">{sinceLabel(skill.since, year)}</span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 font-code text-xs text-bh-mute">
-                      {used.length === 0
-                        ? "sem projeto cadastrado"
-                        : `usada em ${used.length} ${used.length === 1 ? "projeto" : "projetos"}`}
-                    </p>
-                    {used.length > 0 && (
-                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                        {used.map((p) => (
-                          <li key={p.id}>
-                            <button
-                              type="button"
-                              onClick={() => onOpenProject(p.id)}
-                              className="border border-bh-line px-2.5 py-0.5 font-code text-xs text-bh-text transition hover:border-bh-ember hover:text-bh-flare"
-                            >
-                              {p.title}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+    <div className="grid grid-cols-1 gap-x-12 gap-y-12 md:grid-cols-2">
+      {colunas.map(({ category, items }, ci) => (
+        <Reveal as="section" key={category} delay={stagger(ci, 2)}>
+          <h3 className="mb-4 font-code text-sm font-normal tracking-normal text-bh-amber">
+            {SKILL_CATEGORY_LABELS[category]}
+          </h3>
+          <ul>
+            {items.map(({ skill, used }, i) => (
+              <Reveal as="li" key={skill.id} delay={stagger(i, 4, 60)} className="border-t border-bh-line py-3 last:border-b">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-bh-flare">{skill.name}</span>
+                  {skill.since && <span className={`shrink-0 ${ds.metaAccent}`}>{sinceLabel(skill.since, year)}</span>}
+                </div>
+                {used.length === 0 ? (
+                  <p className={`${ds.meta} mt-0.5`}>sem projeto ainda</p>
+                ) : (
+                  <Mais
+                    className="mt-1"
+                    fechado={`usada em ${used.length} ${used.length === 1 ? "projeto" : "projetos"}`}
+                    aberto="ocultar projetos"
+                  >
+                    <ul className="mt-2 flex flex-wrap gap-1.5">
+                      {used.map((p) => (
+                        <li key={p.id}>
+                          <button
+                            type="button"
+                            onClick={() => onOpenProject(p.id)}
+                            className="border border-bh-line px-2.5 py-0.5 font-code text-xs text-bh-text transition hover:border-bh-ember hover:text-bh-flare"
+                          >
+                            {p.title}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </Mais>
+                )}
+              </Reveal>
+            ))}
+          </ul>
+        </Reveal>
+      ))}
     </div>
   );
 }
 
-/** Grade editorial assimétrica 7/5 · 5/7 (12 colunas). */
-function ProjectCard({ project, indice, destacado }: { project: OrbitProject; indice: number; destacado: boolean }) {
+const MAX_TAGS = 4;
+
+/** Card enxuto: título, resumo de 2 linhas, até 4 tags e ações. O restante abre no drawer. */
+function ProjectCard({ project, destacado, onOpen }: { project: OrbitProject; destacado: boolean; onOpen: () => void }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const larga = indice % 4 === 0 || indice % 4 === 3;
+  const resumo = textoPlano(project.description);
+  const tags = project.technologies.slice(0, MAX_TAGS);
+  const extras = project.technologies.length - tags.length;
+  const temMais = resumo.length > 120 || extras > 0 || /\n|https?:\/\//.test(project.description);
   return (
-    <article
-      id={`projeto-${project.id}`}
-      className={`scroll-mt-20 border bg-bh-surface p-6 transition-colors ${
-        destacado ? "border-bh-amber" : "border-bh-line hover:border-bh-amber"
-      } ${larga ? "md:col-span-7" : "md:col-span-5"}`}
-    >
-      <p className="font-code text-xs text-bh-mute">P.{String(indice + 1).padStart(2, "0")}</p>
+    <article id={`projeto-${project.id}`} className={`flex h-full scroll-mt-20 flex-col ${destacado ? ds.cardActive : ds.card}`}>
       {project.imageUrl && !imgFailed && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -606,56 +682,204 @@ function ProjectCard({ project, indice, destacado }: { project: OrbitProject; in
           alt={`Imagem do projeto ${project.title}`}
           loading="lazy"
           onError={() => setImgFailed(true)}
-          className="mt-3 h-auto max-h-60 w-full border border-bh-line bg-bh-void/50 object-contain"
+          className="mb-5 h-44 w-full border border-bh-line bg-bh-void/50 object-contain"
         />
       )}
-      <h3 className="mb-3 mt-3 text-xl">{project.title}</h3>
-      <p className="whitespace-pre-line text-sm leading-relaxed text-bh-text/90 [overflow-wrap:anywhere]">
-        <Texto>{project.description}</Texto>
-      </p>
-      {project.technologies.length > 0 && (
+      <h3 className={`${ds.h3} mb-2`}>{project.title}</h3>
+      <p className="line-clamp-2 text-sm leading-relaxed text-bh-text/85">{resumo}</p>
+      {tags.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-1.5">
-          {project.technologies.map((t) => (
+          {tags.map((t) => (
             <li key={t} className={ds.tag}>
               {t}
             </li>
           ))}
+          {extras > 0 && <li className={ds.tag}>+{extras}</li>}
         </ul>
       )}
-      {(project.liveUrl || project.githubUrl) && (
-        <div className="mt-5 flex flex-wrap gap-2">
-          {project.liveUrl && (
-            <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
-              Ver online
-            </a>
+      <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-6">
+        {project.liveUrl && (
+          <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
+            Ver online
+          </a>
+        )}
+        {project.githubUrl && (
+          <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className={ds.btnGhost}>
+            GitHub
+          </a>
+        )}
+        {temMais && (
+          <button type="button" onClick={onOpen} aria-haspopup="dialog" className={ds.btnLink}>
+            Detalhes
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** Drawer lateral com tudo do projeto. <dialog> nativo: foco preso, Esc fecha e o foco volta ao botão. */
+function ProjectDrawer({ project, onClose }: { project: OrbitProject | null; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (project && !d.open) {
+      setImgFailed(false);
+      d.showModal();
+      document.documentElement.style.overflow = "hidden";
+    } else if (!project && d.open) {
+      d.close();
+    }
+  }, [project]);
+
+  useEffect(() => () => void (document.documentElement.style.overflow = ""), []);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="t-drawer"
+      onClose={() => {
+        document.documentElement.style.overflow = "";
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) e.currentTarget.close(); // clique no fundo escurecido
+      }}
+      className="drawer m-0 ml-auto h-dvh max-h-dvh w-full max-w-[34rem] overflow-y-auto border-l border-bh-line bg-bh-void p-0 text-bh-text backdrop:bg-black/50"
+    >
+      {project && (
+        <div className="p-6 md:p-8">
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <h3 id="t-drawer" className={ds.h3}>
+              {project.title}
+            </h3>
+            <button
+              type="button"
+              onClick={() => ref.current?.close()}
+              aria-label="Fechar detalhes"
+              className="grid h-8 w-8 shrink-0 place-items-center border border-bh-line text-bh-flare transition hover:border-bh-amber"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                <path d="M5 5l14 14M19 5L5 19" />
+              </svg>
+            </button>
+          </div>
+          {project.imageUrl && !imgFailed && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={project.imageUrl}
+              alt={`Imagem do projeto ${project.title}`}
+              onError={() => setImgFailed(true)}
+              className="mb-6 h-auto max-h-72 w-full border border-bh-line bg-bh-surface object-contain"
+            />
           )}
-          {project.githubUrl && (
-            <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className={ds.btnGhost}>
-              Código no GitHub
-            </a>
+          <div className="space-y-4">
+            {project.description.split(/\n{2,}/).map((p, k) => (
+              <p key={k} className={`${ds.body} whitespace-pre-line`}>
+                <Texto>{p}</Texto>
+              </p>
+            ))}
+          </div>
+          {project.technologies.length > 0 && (
+            <>
+              <p className={`${ds.meta} mb-2 mt-8`}>Tecnologias</p>
+              <ul className="flex flex-wrap gap-1.5">
+                {project.technologies.map((t) => (
+                  <li key={t} className={ds.tag}>
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {(project.liveUrl || project.githubUrl) && (
+            <div className="mt-8 flex flex-wrap gap-2">
+              {project.liveUrl && (
+                <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
+                  Ver online
+                </a>
+              )}
+              {project.githubUrl && (
+                <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className={ds.btnGhost}>
+                  Código no GitHub
+                </a>
+              )}
+            </div>
           )}
         </div>
       )}
-    </article>
+    </dialog>
+  );
+}
+
+const MAX_TOPICOS = 3;
+
+/** Item da timeline: período, cargo, lugar e até 3 tópicos; o que passar disso abre sob demanda. */
+function TimelineItem({ t }: { t: TimelineEntry }) {
+  const pontos = topicos(t.description);
+  const visiveis = pontos.slice(0, MAX_TOPICOS);
+  const extras = pontos.slice(MAX_TOPICOS);
+  const Ponto = ({ children }: { children: string }) => (
+    <li className="flex gap-3 text-sm leading-relaxed text-bh-text/85">
+      <span aria-hidden className="mt-[0.7em] h-px w-3 shrink-0 bg-bh-mute" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <Texto>{children}</Texto>
+      </span>
+    </li>
+  );
+  return (
+    <>
+      <span aria-hidden className="absolute -left-[6px] top-1.5 h-[11px] w-[11px] border border-bh-ember bg-bh-void" />
+      <p className={ds.metaAccent}>{t.period}</p>
+      <h3 className={`${ds.h3} mb-1 mt-1`}>{t.title}</h3>
+      <p className={ds.meta}>
+        {t.place} · {t.kind}
+      </p>
+      {visiveis.length > 0 && (
+        <ul className="mt-3 max-w-prose space-y-1.5">
+          {visiveis.map((p, k) => (
+            <Ponto key={k}>{p}</Ponto>
+          ))}
+        </ul>
+      )}
+      {extras.length > 0 && (
+        <Mais
+          className="mt-3"
+          fechado={`mais ${extras.length} ${extras.length === 1 ? "detalhe" : "detalhes"}`}
+          aberto="mostrar menos"
+        >
+          <ul className="mt-2 max-w-prose space-y-1.5">
+            {extras.map((p, k) => (
+              <Ponto key={k}>{p}</Ponto>
+            ))}
+          </ul>
+        </Mais>
+      )}
+    </>
   );
 }
 
 function FaqPanel({ faqs }: { faqs: Faq[] }) {
   if (faqs.length === 0) return <p className="text-bh-mute">Nenhuma pergunta cadastrada ainda.</p>;
   return (
-    <div className="divide-y divide-bh-line border-y border-bh-line">
-      {faqs.map((f) => (
-        <details key={f.id} className="group py-3">
-          <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-bh-flare marker:hidden">
-            <span>{f.question}</span>
-            <span aria-hidden className="font-code text-bh-ember transition group-open:rotate-45">
-              +
-            </span>
-          </summary>
-          <p className="mt-2 whitespace-pre-line text-bh-text/85 [overflow-wrap:anywhere]">
-            <Texto>{f.answer}</Texto>
-          </p>
-        </details>
+    <div className="border-b border-bh-line">
+      {faqs.map((f, i) => (
+        <Reveal key={f.id} delay={stagger(i, 4, 60)} className="border-t border-bh-line">
+          <details className="group py-4">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-bh-flare marker:hidden">
+              <span>{f.question}</span>
+              <span aria-hidden className="font-code text-bh-ember transition group-open:rotate-45">
+                +
+              </span>
+            </summary>
+            <p className={`${ds.body} mt-3 whitespace-pre-line`}>
+              <Texto>{f.answer}</Texto>
+            </p>
+          </details>
+        </Reveal>
       ))}
     </div>
   );
