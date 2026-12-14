@@ -48,6 +48,8 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
   const [menuAberto, setMenuAberto] = useState(false);
   const [destaque, setDestaque] = useState<number | null>(null);
   const [detalhe, setDetalhe] = useState<OrbitProject | null>(null);
+  const [todosProjetos, setTodosProjetos] = useState(false);
+  const projetosVisiveis = todosProjetos ? projects : projects.slice(0, MAX_PROJETOS);
 
   // Resumo do Sobre: 1 frase de abertura (até 2 linhas) e o restante em parágrafos curtos, escondido.
   const paragrafos = paragrafosCurtos(profile.bio);
@@ -167,11 +169,20 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
 
   // De uma tecnologia para o projeto em que ela aparece.
   const abrirProjeto = (id: number) => {
-    const card = document.getElementById(`projeto-${id}`);
-    if (!card) return;
-    setDestaque(id);
-    card.scrollIntoView({ behavior: "smooth", block: "center" });
-    timers.current.push(window.setTimeout(() => setDestaque(null), 2500));
+    const ir = () => {
+      const card = document.getElementById(`projeto-${id}`);
+      if (!card) return false;
+      setDestaque(id);
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      timers.current.push(window.setTimeout(() => setDestaque(null), 2500));
+      return true;
+    };
+    if (ir()) return;
+    // projeto escondido atrás de "Ver todos": abre a lista e tenta de novo
+    if (projects.some((p) => p.id === id)) {
+      setTodosProjetos(true);
+      timers.current.push(window.setTimeout(ir, 80));
+    }
   };
 
   return (
@@ -325,7 +336,7 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
         </section>
 
         {/* ===== 02 // TECNOLOGIAS ===== */}
-        <Secao id="tecnologias" rotulo="02 // TECNOLOGIAS" titulo="Tecnologias" subtitulo="Desde quando uso cada uma e em quais projetos ela aparece.">
+        <Secao id="tecnologias" rotulo="02 // TECNOLOGIAS" titulo="Tecnologias" subtitulo="Toque em uma tecnologia para ver desde quando uso e onde ela apareceu.">
           <SkillsPanel skills={skills} projects={projects} year={year} onOpenProject={abrirProjeto} />
         </Secao>
 
@@ -335,12 +346,19 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
             <p className="text-bh-mute">Nenhum projeto cadastrado ainda.</p>
           ) : (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {projects.map((p, i) => (
+              {projetosVisiveis.map((p, i) => (
                 <Reveal key={p.id} delay={stagger(i)} className="h-full">
                   <ProjectCard project={p} destacado={destaque === p.id} onOpen={() => setDetalhe(p)} />
                 </Reveal>
               ))}
             </div>
+          )}
+          {projects.length > MAX_PROJETOS && (
+            <Reveal className="mt-10">
+              <button type="button" onClick={() => setTodosProjetos((v) => !v)} aria-expanded={todosProjetos} className={ds.btnGhost}>
+                {todosProjetos ? "Mostrar menos projetos" : `Ver todos os ${projects.length} projetos`}
+              </button>
+            </Reveal>
           )}
         </Secao>
 
@@ -368,31 +386,13 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
             <Reveal>
               <dl className="border-t border-bh-line">
                 {profile.location && <Linha rotulo="Local" valor={profile.location} />}
-                {profile.githubUrl && (
-                  <Linha
-                    rotulo="GitHub"
-                    valor={
-                      <a href={profile.githubUrl} target="_blank" rel="noopener noreferrer">
-                        {profile.githubUrl.replace(/^https?:\/\//, "")}
-                      </a>
-                    }
-                  />
-                )}
-                {profile.linkedinUrl && (
-                  <Linha
-                    rotulo="LinkedIn"
-                    valor={
-                      <a href={profile.linkedinUrl} target="_blank" rel="noopener noreferrer">
-                        {profile.linkedinUrl.replace(/^https?:\/\//, "")}
-                      </a>
-                    }
-                  />
-                )}
                 {profile.email && <Linha rotulo="E-mail" valor={<a href={`mailto:${profile.email}`}>{profile.email}</a>} />}
               </dl>
-              <div className="mt-4">
-                <SocialLinks profile={profile} />
-              </div>
+              {!profile.email && (
+                <div className="mt-4">
+                  <SocialLinks profile={profile} />
+                </div>
+              )}
             </Reveal>
             <Reveal delay={90}>
               <ContactForm />
@@ -593,6 +593,7 @@ function sinceLabel(since: number, year: number) {
   return `desde ${since} · ${span}`;
 }
 
+/** Tecnologias como chips só com o nome. O detalhe (desde quando e onde apareceu) abre ao tocar. */
 function SkillsPanel({
   skills,
   projects,
@@ -604,8 +605,9 @@ function SkillsPanel({
   year: number;
   onOpenProject: (id: number) => void;
 }) {
+  const [aberta, setAberta] = useState<number | null>(null);
   if (skills.length === 0) return <p className="text-bh-mute">Nenhuma tecnologia cadastrada ainda.</p>;
-  const colunas = SKILL_CATEGORIES.map((category) => ({
+  const grupos = SKILL_CATEGORIES.map((category) => ({
     category,
     items: skills
       .filter((s) => s.category === category)
@@ -616,55 +618,73 @@ function SkillsPanel({
           (a.skill.since ?? 9999) - (b.skill.since ?? 9999) ||
           b.skill.level - a.skill.level,
       ),
-  })).filter((c) => c.items.length > 0);
+  })).filter((g) => g.items.length > 0);
+  const atual = skills.find((s) => s.id === aberta) ?? null;
+  const usadosAtual = atual ? projectsUsing(atual.name, projects) : [];
 
   return (
-    <div className="grid grid-cols-1 gap-x-12 gap-y-12 md:grid-cols-2">
-      {colunas.map(({ category, items }, ci) => (
-        <Reveal as="section" key={category} delay={stagger(ci, 2)}>
-          <h3 className="mb-4 font-code text-sm font-normal tracking-normal text-bh-amber">
-            {SKILL_CATEGORY_LABELS[category]}
-          </h3>
-          <ul>
-            {items.map(({ skill, used }, i) => (
-              <Reveal as="li" key={skill.id} delay={stagger(i, 4, 60)} className="border-t border-bh-line py-3 last:border-b">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-bh-flare">{skill.name}</span>
-                  {skill.since && <span className={`shrink-0 ${ds.metaAccent}`}>{sinceLabel(skill.since, year)}</span>}
-                </div>
-                {used.length === 0 ? (
-                  <p className={`${ds.meta} mt-0.5`}>sem projeto ainda</p>
-                ) : (
-                  <Mais
-                    className="mt-1"
-                    fechado={`usada em ${used.length} ${used.length === 1 ? "projeto" : "projetos"}`}
-                    aberto="ocultar projetos"
-                  >
-                    <ul className="mt-2 flex flex-wrap gap-1.5">
-                      {used.map((p) => (
-                        <li key={p.id}>
-                          <button
-                            type="button"
-                            onClick={() => onOpenProject(p.id)}
-                            className="border border-bh-line px-2.5 py-0.5 font-code text-xs text-bh-text transition hover:border-bh-ember hover:text-bh-flare"
-                          >
-                            {p.title}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </Mais>
-                )}
-              </Reveal>
-            ))}
-          </ul>
-        </Reveal>
-      ))}
+    <div>
+      <div className="grid grid-cols-1 gap-x-12 gap-y-10 md:grid-cols-2">
+        {grupos.map(({ category, items }, gi) => (
+          <Reveal as="section" key={category} delay={stagger(gi, 2)}>
+            <h3 className="mb-3 font-code text-sm font-normal tracking-normal text-bh-amber">
+              {SKILL_CATEGORY_LABELS[category]}
+            </h3>
+            <ul className="flex flex-wrap gap-2">
+              {items.map(({ skill, used }) => {
+                const temDetalhe = Boolean(skill.since) || used.length > 0;
+                return (
+                  <li key={skill.id}>
+                    {temDetalhe ? (
+                      <button
+                        type="button"
+                        className={ds.chip}
+                        aria-pressed={aberta === skill.id}
+                        onClick={() => setAberta(aberta === skill.id ? null : skill.id)}
+                      >
+                        {skill.name}
+                      </button>
+                    ) : (
+                      <span className={ds.tag}>{skill.name}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Reveal>
+        ))}
+      </div>
+
+      {/* Um único painel de detalhe, só aparece quando uma tecnologia está selecionada */}
+      <div aria-live="polite" className="mt-10 min-h-[1px]">
+        {atual && (
+          <div className={`${ds.glass} flex max-w-prose flex-col gap-3 p-5`}>
+            <p className="text-bh-flare">
+              {atual.name}
+              {atual.since && <span className={`${ds.metaAccent} ml-3`}>{sinceLabel(atual.since, year)}</span>}
+            </p>
+            {usadosAtual.length > 0 && (
+              <ul className="flex flex-wrap items-center gap-1.5">
+                <li className={ds.meta}>usada em</li>
+                {usadosAtual.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => onOpenProject(p.id)} className={ds.btnLink}>
+                      {p.title}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 const MAX_TAGS = 4;
+const MAX_PROJETOS = 6;
+const MAX_FAQS = 4;
 
 /** Card enxuto: título, resumo de 2 linhas, até 4 tags e ações. O restante abre no drawer. */
 function ProjectCard({ project, destacado, onOpen }: { project: OrbitProject; destacado: boolean; onOpen: () => void }) {
@@ -863,24 +883,34 @@ function TimelineItem({ t }: { t: TimelineEntry }) {
 }
 
 function FaqPanel({ faqs }: { faqs: Faq[] }) {
+  const [todas, setTodas] = useState(false);
   if (faqs.length === 0) return <p className="text-bh-mute">Nenhuma pergunta cadastrada ainda.</p>;
+  const visiveis = todas ? faqs : faqs.slice(0, MAX_FAQS);
   return (
-    <div className="border-b border-bh-line">
-      {faqs.map((f, i) => (
-        <Reveal key={f.id} delay={stagger(i, 4, 60)} className="border-t border-bh-line">
-          <details className="group py-4">
-            <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-bh-flare marker:hidden">
-              <span>{f.question}</span>
-              <span aria-hidden className="font-code text-bh-ember transition group-open:rotate-45">
-                +
-              </span>
-            </summary>
-            <p className={`${ds.body} mt-3 whitespace-pre-line`}>
-              <Texto>{f.answer}</Texto>
-            </p>
-          </details>
-        </Reveal>
-      ))}
-    </div>
+    <>
+      <div className="border-b border-bh-line">
+        {visiveis.map((f, i) => (
+          <Reveal key={f.id} delay={stagger(i, 4, 60)} className="border-t border-bh-line">
+            <details className="group py-4">
+              <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-bh-flare marker:hidden">
+                <span>{f.question}</span>
+                <span aria-hidden className="font-code text-bh-ember transition group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className={`${ds.body} mt-3 whitespace-pre-line`}>
+                <Texto>{f.answer}</Texto>
+              </p>
+            </details>
+          </Reveal>
+        ))}
+      </div>
+      {faqs.length > MAX_FAQS && (
+        <button type="button" onClick={() => setTodas((v) => !v)} aria-expanded={todas} className={`${ds.disclosure} mt-6`}>
+          <span aria-hidden className="transition">{todas ? "−" : "+"}</span>
+          {todas ? "Mostrar menos" : `Ver todas as ${faqs.length} perguntas`}
+        </button>
+      )}
+    </>
   );
 }
