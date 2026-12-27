@@ -26,7 +26,12 @@
     font-family: var(--font-display), system-ui, sans-serif;
     font-weight: 500; line-height: 1.12; letter-spacing: -0.025em;
   }
-  :where(.font-display) a { @apply text-bh-amber decoration-bh-amber/40 hover:decoration-bh-amber; }
+    a {
+    @apply text-term-neon underline decoration-term-neon/40 underline-offset-4 hover:decoration-term-neon;
+  }
+  :where(.font-display) a {
+    @apply text-bh-amber decoration-bh-amber/40 hover:decoration-bh-amber;
+  }
   .font-display :focus-visible { outline-color: var(--acento); }
   .font-display ::selection { background: var(--destaque); color: var(--fundo); }
 }
